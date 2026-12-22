@@ -1,0 +1,28 @@
+name: unpack site
+on: push
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          unzip -o "piza link.zip" index.html
+          pip install -q pillow --break-system-packages
+          python3 - <<'PY'
+          import re, base64, io
+          from PIL import Image
+          t = open("index.html", encoding="utf-8").read()
+          b = re.search(r'data:image/jpeg;base64,([A-Za-z0-9+/=]+)', t)[1]
+          i = Image.open(io.BytesIO(base64.b64decode(b))).crop((0, 0, 900, 900))
+          i.resize((192, 192)).save("icon-192.png")
+          i.resize((180, 180)).save("apple-touch-icon.png")
+          tags = '<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#7c1b0e">\n'
+          open("index.html", "w", encoding="utf-8").write(t.replace('<meta name="viewport"', tags + '<meta name="viewport"', 1))
+          PY
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add index.html icon-192.png apple-touch-icon.png
+          git commit -m "Add site files"
+          git push
